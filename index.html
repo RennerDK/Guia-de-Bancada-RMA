@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guia de Bancada RMA — Teste e Homologação de Fontes DC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.025); }
+    }
+
+    .badge-pulse {
+      animation: pulseSoft 2.4s ease-in-out infinite;
+    }
+
+    @keyframes alertFlash {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+    }
+
+    .timer-done {
+      animation: alertFlash 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Barra de Aviso Não-Bloqueante (substitui alert()) -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-2xl bg-slate-900 text-white px-4 py-3 shadow-xl border border-slate-700 text-xs sm:text-sm font-medium flex items-center gap-3">
+    <span id="toastMessage">Ação concluída.</span>
+    <button type="button" onclick="hideToast()" class="ml-auto text-slate-400 hover:text-white font-bold">✕</button>
+  </div>
+
+  <!-- Cabeçalho Principal Focado na Bancada de RMA -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 backdrop-blur-sm bg-white/95">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
+              Bancada RMA • Carga Eletrônica DC
+            </span>
+            <span class="text-xs text-slate-500 font-semibold">Tolerância ±5% • 5 min sob carga</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+            Guia de Bancada RMA — Teste e Homologação de Fontes DC
+          </h1>
+        </div>
+      </div>
+
+      <!-- Resumo Rápido dos Pisos Mínimos de Tensão -->
+      <div class="grid grid-cols-3 gap-2 shrink-0">
+        <div class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-1.5 text-center">
+          <div class="text-[10px] font-bold uppercase text-sky-700">12V Mín.</div>
+          <div class="text-sm font-extrabold text-slate-900 tabular-nums">11,40V</div>
+        </div>
+        <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-center">
+          <div class="text-[10px] font-bold uppercase text-indigo-700">9V Mín.</div>
+          <div class="text-sm font-extrabold text-slate-900 tabular-nums">8,55V</div>
+        </div>
+        <div class="rounded-xl bg-cyan-50 border border-cyan-200 px-3 py-1.5 text-center">
+          <div class="text-[10px] font-bold uppercase text-cyan-700">5V Mín.</div>
+          <div class="text-sm font-extrabold text-slate-900 tabular-nums">4,75V</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+    <!-- SEÇÃO 1: ASSISTENTE DE TESTE EM TEMPO REAL + CRONÔMETRO TÉRMICO (5 MIN) -->
+    <section aria-label="Assistente de teste em tempo real e cronômetro" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Coluna Esquerda (7 cols): Assistente / Simulador em Tempo Real -->
+      <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-600">Assistente na Bancada</span>
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Avaliação de Fonte em Tempo Real</h2>
+          </div>
+          <button
+            type="button"
+            onclick="resetAssistant()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition self-start sm:self-auto"
+          >
+            Limpar campos
+          </button>
+        </div>
+
+        <!-- 1. Tensão Nominal -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+            1. Tensão Nominal da Fonte (Etiqueta)
+          </label>
+          <div class="grid grid-cols-3 gap-2.5" role="group" aria-label="Selecionar tensão nominal">
+            <button
+              type="button"
+              data-volt="12"
+              onclick="selectNominalVolt(12)"
+              class="volt-selector py-2.5 px-3 rounded-2xl border-2 text-left transition cursor-pointer bg-sky-50 border-sky-600 text-sky-950"
+            >
+              <div class="text-base font-extrabold">12V</div>
+              <div class="text-[11px] font-semibold text-sky-700">Faixa: 11,40V – 12,60V</div>
+            </button>
+            <button
+              type="button"
+              data-volt="9"
+              onclick="selectNominalVolt(9)"
+              class="volt-selector py-2.5 px-3 rounded-2xl border-2 text-left transition cursor-pointer bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+            >
+              <div class="text-base font-extrabold">9V</div>
+              <div class="text-[11px] font-medium text-slate-500">Faixa: 8,55V – 9,45V</div>
+            </button>
+            <button
+              type="button"
+              data-volt="5"
+              onclick="selectNominalVolt(5)"
+              class="volt-selector py-2.5 px-3 rounded-2xl border-2 text-left transition cursor-pointer bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+            >
+              <div class="text-base font-extrabold">5V</div>
+              <div class="text-[11px] font-medium text-slate-500">Faixa: 4,75V – 5,25V</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Amperagem da Etiqueta e Corrente Testada -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="labelCurrentInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              2. Amperagem da Etiqueta (A)
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="labelCurrentInput"
+                type="number"
+                step="0.1"
+                min="0.1"
+                max="15"
+                value="2.0"
+                oninput="evaluateSource()"
+                class="w-24 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <button type="button" onclick="setLabelPreset(0.6)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">0.6A</button>
+                <button type="button" onclick="setLabelPreset(1.0)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">1.0A</button>
+                <button type="button" onclick="setLabelPreset(1.5)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">1.5A</button>
+                <button type="button" onclick="setLabelPreset(2.0)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">2.0A</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="testedCurrentInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              3. Corrente Aplicada na Carga (Modo CC)
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="testedCurrentInput"
+                type="number"
+                step="0.05"
+                min="0"
+                max="15"
+                value="2.00"
+                oninput="evaluateSource()"
+                class="w-24 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <button type="button" onclick="setTestedPreset(0.30)" class="px-2 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">0.3A</button>
+                <button type="button" onclick="setTestedPreset(0.50)" class="px-2 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">0.5A</button>
+                <button type="button" onclick="setTestedPreset(1.00)" class="px-2 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">1.0A</button>
+                <button type="button" onclick="setTestedPreset(1.50)" class="px-2 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">1.5A</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alerta de Não Ultrapassar a Etiqueta -->
+        <div id="overLabelWarning" class="hidden rounded-2xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-semibold text-amber-950 flex items-center gap-2">
+          <span class="text-base">⚠️</span>
+          <span>A corrente aplicada está acima da etiqueta. No teste padrão, pare em 100% da etiqueta para não forçar além do nominal.</span>
+        </div>
+
+        <!-- 4. Tensão Medida Após 5 Minutos + Modelo/Nota Opcional -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="measuredVoltInput" class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                4. Tensão Após 5 Minutos (V)
+              </label>
+              <span id="targetMinLabel" class="text-xs font-bold text-emerald-700">Mínimo: 11.40V</span>
+            </div>
+            <input
+              id="measuredVoltInput"
+              type="number"
+              step="0.01"
+              min="0"
+              max="35"
+              value="11.85"
+              oninput="evaluateSource()"
+              class="w-full rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+
+          <div>
+            <label for="modelNoteInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              Modelo / Lote / Obs. (Opcional)
+            </label>
+            <input
+              id="modelNoteInput"
+              type="text"
+              placeholder="Ex.: Fonte 12V2A Lote 04"
+              class="w-full rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+        </div>
+
+        <!-- 5. Checkboxes Eliminatórios -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            5. Falhas Eliminatórias Durante o Teste (Marque se ocorrer)
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs sm:text-sm">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
+              <input id="chkTrip" type="checkbox" onchange="evaluateSource()" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+              <span>Desarme / Oscilação</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
+              <input id="chkHeat" type="checkbox" onchange="evaluateSource()" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+              <span>Calor / Ruído</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
+              <input id="chkPlug" type="checkbox" onchange="evaluateSource()" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+              <span>Folga no Plugue P4</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Resultado Visual Imediato do Selo -->
+        <div id="resultBox" aria-live="polite" class="rounded-3xl border-2 p-5 transition-all bg-emerald-50/70 border-emerald-300">
+          <!-- Renderizado via JavaScript -->
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <span class="text-xs text-slate-500">
+            Dica: ao testar em corrente menor, o assistente sugere o rótulo <strong>MÁX [X]A</strong> para Selo Amarelo.
+          </span>
+          <button
+            type="button"
+            onclick="saveCurrentTestToSession()"
+            class="px-4 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Registrar Teste na Lista</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Coluna Direita (5 cols): Cronômetro de 5 Minutos + Passo a Passo de Segurança -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- Cronômetro de Estabilização Térmica (05:00) -->
+        <div id="timerCard" class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Estabilização Térmica</span>
+              <h2 class="text-lg font-extrabold text-slate-900">Cronômetro de Carga (5 Minutos)</h2>
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer select-none">
+              <input id="chkSound" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+              <span>Aviso sonoro</span>
+            </label>
+          </div>
+
+          <div class="rounded-2xl bg-slate-900 text-white p-5 text-center space-y-1">
+            <div id="timerStatusText" class="text-xs font-bold uppercase tracking-widest text-sky-400">
+              Pronto para iniciar sob carga
+            </div>
+            <div id="timerDisplay" class="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums py-1">
+              05:00
+            </div>
+            <div id="timerSubText" class="text-xs text-slate-400">
+              Acompanhe tensão, temperatura e estabilidade durante os 5 minutos.
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <button
+              id="btnStartTimer"
+              type="button"
+              onclick="startTimer()"
+              class="py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+            >
+              Iniciar
+            </button>
+            <button
+              id="btnPauseTimer"
+              type="button"
+              onclick="pauseTimer()"
+              class="py-2.5 px-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+            >
+              Pausar
+            </button>
+            <button
+              type="button"
+              onclick="resetTimer()"
+              class="py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition cursor-pointer"
+            >
+              Zerar (05:00)
+            </button>
+          </div>
+        </div>
+
+        <!-- Passo a Passo de Segurança na Bancada -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-3.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-extrabold text-sm">!</span>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Segurança e Boas Práticas na Bancada</h2>
+          </div>
+
+          <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+            <li class="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3 border border-slate-200/70">
+              <span class="font-extrabold text-sky-600 shrink-0">1.</span>
+              <span><strong>Comece em 0,00A e OFF:</strong> zere a corrente e deixe a carga desligada antes de conectar ou desconectar qualquer fonte.</span>
+            </li>
+            <li class="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3 border border-slate-200/70">
+              <span class="font-extrabold text-rose-600 shrink-0">2.</span>
+              <span><strong>Confira a polaridade:</strong> polaridade invertida pode queimar o MOSFET da carga eletrônica instantaneamente.</span>
+            </li>
+            <li class="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3 border border-slate-200/70">
+              <span class="font-extrabold text-sky-600 shrink-0">3.</span>
+              <span><strong>Não passe da etiqueta:</strong> no teste padrão, vá até 100% da corrente nominal e pare — não force até desarmar ou queimar.</span>
+            </li>
+            <li class="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3 border border-slate-200/70">
+              <span class="font-extrabold text-emerald-700 shrink-0">4.</span>
+              <span><strong>Respeite os 5 minutos e a etiqueta:</strong> aguarde a estabilização térmica e cole o selo sem cobrir os dados originais da fonte.</span>
+            </li>
+          </ul>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SEÇÃO 2: CONSULTA RÁPIDA POR TENSÃO (12V, 9V E 5V) -->
+    <section aria-label="Consulta rápida por tensão" class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Referência Rápida</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Consulta por Voltagem (12V, 9V e 5V)</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Valores em vazio (0,00A), piso mínimo de aprovação (-5%), degraus de reclassificação e onde aplicar em Telecom.
+          </p>
+        </div>
+
+        <!-- Abas de Voltagem -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 self-start sm:self-auto" role="tablist">
+          <button
+            id="tabVolt12"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            onclick="selectVoltageTab(12)"
+            class="volt-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-white text-slate-900 shadow-sm cursor-pointer"
+          >
+            12V
+          </button>
+          <button
+            id="tabVolt9"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            onclick="selectVoltageTab(9)"
+            class="volt-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            9V
+          </button>
+          <button
+            id="tabVolt5"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            onclick="selectVoltageTab(5)"
+            class="volt-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            5V
+          </button>
+        </div>
+      </div>
+
+      <div id="voltageGuideContent" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Renderizado via JavaScript -->
+      </div>
+    </section>
+
+    <!-- SEÇÃO 3: REGISTRO RÁPIDO DA SESSÃO NA BANCADA (LOCALSTORAGE) -->
+    <section aria-label="Registro rápido da sessão na bancada" class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Memória Local do Navegador</span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">
+            Registro de Testes da Sessão (<span id="sessionCount" class="tabular-nums">0</span>)
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Fica salvo automaticamente neste navegador mesmo se você recarregar a página — ótimo para montar o Boletim Técnico depois.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="copySessionSummary()"
+            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+          >
+            Copiar resumo da lista
+          </button>
+          <button
+            type="button"
+            onclick="clearSessionLogs()"
+            class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer"
+          >
+            Limpar lista
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-2.5 pr-3">Hora</th>
+              <th class="py-2.5 px-3">Modelo / Nota</th>
+              <th class="py-2.5 px-3">Nominal</th>
+              <th class="py-2.5 px-3">Teste</th>
+              <th class="py-2.5 px-3">Tensão (5m)</th>
+              <th class="py-2.5 px-3">Selo</th>
+              <th class="py-2.5 pl-3 text-right">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="sessionTableBody" class="divide-y divide-slate-100">
+            <!-- Renderizado via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Guia de Bancada RMA — Homologação e Selos de Fontes DC (5V, 9V e 12V)</span>
+      <span>Dados de sessão salvos localmente no navegador</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Especificações técnicas por voltagem nominal (tolerância padrão ±5%).
+     */
+    const VOLTAGE_SPECS = {
+      12: {
+        nominal: 12,
+        label: '12V',
+        idleRange: '12,00V a 12,60V',
+        minApproved: 11.40,
+        maxApproved: 12.60,
+        minText: '11,40V',
+        stepsSummary: '2,00A → 1,50A → 1,00A → 0,50A',
+        greenUse: 'ONUs Bridge/Router, roteadores Wi-Fi 5/6 Dual Band e equipamentos padrão (respeitando a amperagem exigida).',
+        yellowGuide: [
+          'Etiqueta 12V/2.0A falhou em 2.00A → teste em 1.50A ("MÁX 1.5A") ou 1.00A ("MÁX 1.0A" — apenas ONU Bridge/roteador básico 2.4GHz; proibido em Wi-Fi 5/6).',
+          'Etiqueta 12V/1.5A falhou em 1.50A → teste em 1.00A ("MÁX 1.0A") ou 0.50A ("MÁX 0.5A" — apenas conversor de mídia/switch leve).',
+          'Etiqueta 12V/1.0A falhou em 1.00A → teste em 0.50A ("MÁX 0.5A" — apenas conversor de mídia ou mini switch).'
+        ],
+        redRule: 'Abaixo de 11,40V mesmo em carga menor, desarme, calor excessivo ou folga no P4 → Selo Vermelho (caixa lacrada de devolução/descarte).'
+      },
+      9: {
+        nominal: 9,
+        label: '9V',
+        idleRange: '9,00V a 9,45V',
+        minApproved: 8.55,
+        maxApproved: 9.45,
+        minText: '8,55V',
+        stepsSummary: '1,00A → 0,60A → 0,50A → 0,30A',
+        greenUse: 'Roteadores residenciais compatíveis com 9V e switches conforme amperagem nominal da etiqueta.',
+        yellowGuide: [
+          'Etiqueta 9V/1.0A falhou em 1.00A → teste em 0.60A ("MÁX 0.6A" — roteadores legados 150/300Mbps) ou 0.50A ("MÁX 0.5A" — switches simples).',
+          'Etiqueta 9V/0.6A falhou em 0.60A → teste em 0.30A ("MÁX 0.3A" — apenas mini switches de bancada/baixo consumo).'
+        ],
+        redRule: 'Abaixo de 8,55V mesmo em carga reduzida, desarme, calor excessivo ou folga no P4 → Selo Vermelho (devolução/descarte).'
+      },
+      5: {
+        nominal: 5,
+        label: '5V',
+        idleRange: '5,00V a 5,25V',
+        minApproved: 4.75,
+        maxApproved: 5.25,
+        minText: '4,75V',
+        stepsSummary: '2,00A → 1,00A → 0,50A',
+        greenUse: 'Conversores de mídia ópticos, mini switches e acessórios de rede de 5V na amperagem nominal.',
+        yellowGuide: [
+          'Etiqueta 5V/2.0A falhou em 2.00A → teste em 1.00A ("MÁX 1.0A" — conversores de mídia padrão) ou 0.50A ("MÁX 0.5A" — baixo consumo).',
+          'Etiqueta 5V/1.0A falhou em 1.00A → teste em 0.50A ("MÁX 0.5A" — apenas conversores de baixo consumo 500mA).'
+        ],
+        redRule: 'Abaixo de 4,75V mesmo em carga reduzida, desarme, calor excessivo ou folga no P4 → Selo Vermelho (devolução/descarte).'
+      }
+    };
+
+    const STORAGE_KEY = 'rma_bench_session_logs_v1';
+    const TIMER_DURATION_SECONDS = 300; // 5 minutos exatos
+
+    let activeNominalVolt = 12;
+    let activeGuideVolt = 12;
+    let latestEvaluation = null;
+
+    // Estado do cronômetro de 5 minutos
+    let remainingSeconds = TIMER_DURATION_SECONDS;
+    let timerInterval = null;
+    let toastTimeout = null;
+
+    /**
+     * Exibe mensagem discreta na tela sem usar alert().
+     */
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const textEl = document.getElementById('toastMessage');
+      if (!banner || !textEl) return;
+
+      textEl.textContent = msg;
+      banner.classList.remove('hidden');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3200);
+    }
+
+    function hideToast() {
+      const banner = document.getElementById('toastBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    /**
+     * Seleciona a tensão nominal no assistente e sugere tensão de exemplo coerente.
+     */
+    function selectNominalVolt(volt) {
+      activeNominalVolt = volt;
+
+      document.querySelectorAll('.volt-selector').forEach((btn) => {
+        const isActive = Number(btn.dataset.volt) === volt;
+        if (isActive) {
+          btn.className = 'volt-selector py-2.5 px-3 rounded-2xl border-2 text-left transition cursor-pointer bg-sky-50 border-sky-600 text-sky-950';
+          const sub = btn.querySelector('div:last-child');
+          if (sub) sub.className = 'text-[11px] font-semibold text-sky-700';
+        } else {
+          btn.className = 'volt-selector py-2.5 px-3 rounded-2xl border-2 text-left transition cursor-pointer bg-white border-slate-200 text-slate-700 hover:border-slate-300';
+          const sub = btn.querySelector('div:last-child');
+          if (sub) sub.className = 'text-[11px] font-medium text-slate-500';
+        }
+      });
+
+      const spec = VOLTAGE_SPECS[volt];
+      const minLabel = document.getElementById('targetMinLabel');
+      if (minLabel) {
+        minLabel.textContent = `Mínimo: ${spec.minText}`;
+      }
+
+      const measuredInput = document.getElementById('measuredVoltInput');
+      if (measuredInput) {
+        if (volt === 12) measuredInput.value = '11.85';
+        else if (volt === 9) measuredInput.value = '8.85';
+        else measuredInput.value = '4.95';
+      }
+
+      evaluateSource();
+    }
+
+    function setLabelPreset(val) {
+      const input = document.getElementById('labelCurrentInput');
+      if (input) {
+        input.value = val.toFixed(1);
+        evaluateSource();
+      }
+    }
+
+    function setTestedPreset(val) {
+      const input = document.getElementById('testedCurrentInput');
+      if (input) {
+        input.value = val.toFixed(2);
+        evaluateSource();
+      }
+    }
+
+    function resetAssistant() {
+      document.getElementById('labelCurrentInput').value = '2.0';
+      document.getElementById('testedCurrentInput').value = '2.00';
+      document.getElementById('modelNoteInput').value = '';
+      document.getElementById('chkTrip').checked = false;
+      document.getElementById('chkHeat').checked = false;
+      document.getElementById('chkPlug').checked = false;
+      selectNominalVolt(12);
+    }
+
+    /**
+     * Avalia a fonte em tempo real conforme os critérios do RMA:
+     * - Falhas eliminatórias (desarme, calor/ruído, folga no P4) -> SELO VERMELHO
+     * - Tensão >= piso (-5%) na corrente nominal (100% da etiqueta) -> SELO VERDE
+     * - Tensão >= piso (-5%) em corrente menor que a etiqueta -> SELO AMARELO (com sugestão MÁX [X]A)
+     * - Abaixo do piso mesmo em carga menor -> SELO VERMELHO
+     */
+    function evaluateSource() {
+      const spec = VOLTAGE_SPECS[activeNominalVolt] || VOLTAGE_SPECS[12];
+      const labelAmp = parseFloat(document.getElementById('labelCurrentInput').value);
+      const testedAmp = parseFloat(document.getElementById('testedCurrentInput').value);
+      const measuredVolt = parseFloat(document.getElementById('measuredVoltInput').value);
+
+      const hasTrip = document.getElementById('chkTrip').checked;
+      const hasHeat = document.getElementById('chkHeat').checked;
+      const hasPlug = document.getElementById('chkPlug').checked;
+
+      const overWarning = document.getElementById('overLabelWarning');
+      if (overWarning) {
+        if (!Number.isNaN(labelAmp) && !Number.isNaN(testedAmp) && testedAmp > labelAmp + 0.005) {
+          overWarning.classList.remove('hidden');
+        } else {
+          overWarning.classList.add('hidden');
+        }
+      }
+
+      const box = document.getElementById('resultBox');
+      if (!box) return;
+
+      if (Number.isNaN(labelAmp) || labelAmp <= 0 || Number.isNaN(testedAmp) || testedAmp < 0 || Number.isNaN(measuredVolt)) {
+        box.className = 'rounded-3xl border-2 p-5 transition-all bg-slate-50 border-slate-200';
+        box.innerHTML = `<p class="text-sm font-medium text-slate-600">Preencha valores válidos de amperagem e tensão para ver a classificação.</p>`;
+        latestEvaluation = null;
+        return;
+      }
+
+      const faultReasons = [];
+      if (hasTrip) faultReasons.push('desarme/oscilação');
+      if (hasHeat) faultReasons.push('superaquecimento/ruído');
+      if (hasPlug) faultReasons.push('folga no plugue P4');
+
+      const minV = spec.minApproved;
+      const isVoltOk = measuredVolt >= minV && measuredVolt <= spec.maxApproved;
+      const isAtFullNominal = Math.abs(testedAmp - labelAmp) <= 0.02;
+      const isBelowNominal = testedAmp < labelAmp - 0.02;
+
+      let seal = 'VERMELHO';
+      let title = 'SELO VERMELHO — Reprovada / Quarentena';
+      let badgeText = 'SELO VERMELHO';
+      let badgeClass = 'bg-rose-100 text-rose-800 border border-rose-300';
+      let dotClass = 'bg-rose-600';
+      let cardClass = 'bg-rose-50/80 border-rose-300';
+      let detail = '';
+      let action = 'Proibido usar. Segregar imediatamente na caixa lacrada de devolução/descarte e bloquear o modelo em Compras.';
+
+      if (faultReasons.length > 0) {
+        detail = `Reprovação imediata por: ${faultReasons.join(', ')}.`;
+      } else if (testedAmp === 0) {
+        detail = `Corrente em 0,00A (leitura em vazio: ${measuredVolt.toFixed(2)}V). Suba gradualmente até a corrente da etiqueta e aguarde 5 minutos para classificar.`;
+        action = `Para ${spec.label}, a tensão sob carga deve permanecer em ${spec.minText} ou mais por 5 minutos.`;
+        seal = 'ENSAIO';
+        badgeText = 'EM TESTE';
+        title = 'Leitura em Vazio / Carga Zerada';
+        badgeClass = 'bg-sky-100 text-sky-800 border border-sky-300';
+        dotClass = 'bg-sky-600';
+        cardClass = 'bg-sky-50/70 border-sky-200';
+      } else if (measuredVolt < minV) {
+        if (isBelowNominal) {
+          detail = `Mesmo reduzindo a corrente para ${testedAmp.toFixed(2)}A (abaixo da etiqueta de ${labelAmp.toFixed(1)}A), a tensão caiu para ${measuredVolt.toFixed(2)}V (abaixo do mínimo de ${spec.minText}).`;
+        } else {
+          detail = `Em ${testedAmp.toFixed(2)}A, a tensão ficou em ${measuredVolt.toFixed(2)}V, abaixo do mínimo exigido de ${spec.minText} (${spec.label} -5%). Dica: teste em uma amperagem menor para checar Selo Amarelo.`;
+        }
+      } else if (measuredVolt > spec.maxApproved) {
+        detail = `Tensão de ${measuredVolt.toFixed(2)}V acima do limite superior de ${spec.maxApproved.toFixed(2)}V (+5% de ${spec.label}), oferecendo risco de sobretensão ao equipamento.`;
+      } else if (isVoltOk && isAtFullNominal) {
+        seal = 'VERDE';
+        badgeText = 'SELO VERDE';
+        title = 'SELO VERDE — Aprovada (100% da Etiqueta)';
+        badgeClass = 'bg-emerald-100 text-emerald-800 border border-emerald-300';
+        dotClass = 'bg-emerald-600';
+        cardClass = 'bg-emerald-50/80 border-emerald-300';
+        detail = `Manteve ${measuredVolt.toFixed(2)}V (dentro de ${spec.minText} a ${spec.maxApproved.toFixed(2)}V) na corrente nominal de ${testedAmp.toFixed(2)}A por 5 minutos sem falhas.`;
+        action = `Colar Selo Verde sem cobrir a etiqueta original. Liberada para uso padrão em campo e bancada (${spec.greenUse})`;
+      } else if (isVoltOk && isBelowNominal) {
+        const suggestedMax = testedAmp.toFixed(1);
+        seal = 'AMARELO';
+        badgeText = 'SELO AMARELO';
+        title = `SELO AMARELO — Uso Restrito ("${spec.label} — MÁX ${suggestedMax}A")`;
+        badgeClass = 'bg-amber-100 text-amber-900 border border-amber-300';
+        dotClass = 'bg-amber-500';
+        cardClass = 'bg-amber-50/80 border-amber-300';
+        detail = `Falhou ou não foi aprovada em ${labelAmp.toFixed(1)}A nominais, mas segurou ${measuredVolt.toFixed(2)}V (≥ ${spec.minText}) em corrente menor de ${testedAmp.toFixed(2)}A por 5 minutos.`;
+        action = `Colar Selo Amarelo escrevendo "${spec.label} — MÁX ${suggestedMax}A". Usar apenas em equipamentos de menor consumo (até ${suggestedMax}A) ou bancada interna.`;
+      } else {
+        // Corrente testada acima da etiqueta com tensão dentro da faixa
+        seal = 'VERDE';
+        badgeText = 'SELO VERDE';
+        title = 'SELO VERDE — Estável (Atenção ao Limite da Etiqueta)';
+        badgeClass = 'bg-emerald-100 text-emerald-800 border border-emerald-300';
+        dotClass = 'bg-emerald-600';
+        cardClass = 'bg-emerald-50/80 border-emerald-300';
+        detail = `Manteve ${measuredVolt.toFixed(2)}V em ${testedAmp.toFixed(2)}A. Lembre-se de não ultrapassar a etiqueta (${labelAmp.toFixed(1)}A) nos próximos testes.`;
+        action = `Liberada para uso padrão em ${spec.label} até ${labelAmp.toFixed(1)}A.`;
+      }
+
+      latestEvaluation = {
+        nominalVolt: spec.label,
+        labelAmp: `${labelAmp.toFixed(1)}A`,
+        testedAmp: `${testedAmp.toFixed(2)}A`,
+        measuredVolt: `${measuredVolt.toFixed(2)}V`,
+        seal,
+        badgeText
+      };
+
+      box.className = `rounded-3xl border-2 p-5 transition-all ${cardClass}`;
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="badge-pulse inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-extrabold ${badgeClass}">
+            <span class="w-2.5 h-2.5 rounded-full ${dotClass}"></span>
+            ${badgeText}
+          </span>
+          <span class="text-xs font-bold text-slate-600 tabular-nums">
+            ${spec.label} • Etiqueta ${labelAmp.toFixed(1)}A • Teste ${testedAmp.toFixed(2)}A → ${measuredVolt.toFixed(2)}V
+          </span>
+        </div>
+
+        <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-3">
+          ${title}
+        </h3>
+
+        <p class="text-sm text-slate-700 mt-1.5 leading-relaxed">
+          ${detail}
+        </p>
+
+        <div class="mt-3.5 rounded-2xl bg-white/90 border border-slate-200/80 p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            O que fazer com esta fonte
+          </div>
+          <p class="text-xs sm:text-sm font-semibold text-slate-900 mt-1 leading-relaxed">
+            ${action}
+          </p>
+        </div>
+      `;
+    }
+
+    /**
+     * Cronômetro de 5 minutos (300 segundos) com alerta visual e bipe suave opcional.
+     */
+    function formatSeconds(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerDisplay() {
+      const display = document.getElementById('timerDisplay');
+      const statusText = document.getElementById('timerStatusText');
+      const subText = document.getElementById('timerSubText');
+      const card = document.getElementById('timerCard');
+
+      if (display) display.textContent = formatSeconds(remainingSeconds);
+
+      if (remainingSeconds === 0) {
+        if (statusText) {
+          statusText.textContent = '5 minutos concluídos!';
+          statusText.className = 'text-xs font-bold uppercase tracking-widest text-emerald-400';
+        }
+        if (subText) {
+          subText.textContent = 'Confira a tensão final no display e aplique o selo correspondente.';
+        }
+        if (card) card.classList.add('timer-done', 'border-emerald-400');
+      } else {
+        if (card) card.classList.remove('timer-done', 'border-emerald-400');
+      }
+    }
+
+    function playCompletionBeep() {
+      const soundEnabled = document.getElementById('chkSound')?.checked;
+      if (!soundEnabled) return;
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch (e) {
+        // Ignora caso o navegador bloqueie áudio automático
+      }
+    }
+
+    function startTimer() {
+      if (timerInterval) return;
+
+      if (remainingSeconds <= 0) {
+        remainingSeconds = TIMER_DURATION_SECONDS;
+      }
+
+      const statusText = document.getElementById('timerStatusText');
+      const subText = document.getElementById('timerSubText');
+      if (statusText) {
+        statusText.textContent = 'Em andamento — estabilização térmica';
+        statusText.className = 'text-xs font-bold uppercase tracking-widest text-amber-300';
+      }
+      if (subText) {
+        subText.textContent = 'Observe queda de tensão, aquecimento e possíveis ruídos.';
+      }
+
+      timerInterval = setInterval(() => {
+        remainingSeconds -= 1;
+        updateTimerDisplay();
+
+        if (remainingSeconds <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          remainingSeconds = 0;
+          updateTimerDisplay();
+          playCompletionBeep();
+          showToast('Cronômetro de 5 minutos finalizado! Confira a tensão final.');
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        const statusText = document.getElementById('timerStatusText');
+        if (statusText && remainingSeconds > 0) {
+          statusText.textContent = 'Pausado';
+          statusText.className = 'text-xs font-bold uppercase tracking-widest text-slate-400';
+        }
+      }
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      remainingSeconds = TIMER_DURATION_SECONDS;
+      const statusText = document.getElementById('timerStatusText');
+      const subText = document.getElementById('timerSubText');
+      if (statusText) {
+        statusText.textContent = 'Pronto para iniciar sob carga';
+        statusText.className = 'text-xs font-bold uppercase tracking-widest text-sky-400';
+      }
+      if (subText) {
+        subText.textContent = 'Acompanhe tensão, temperatura e estabilidade durante os 5 minutos.';
+      }
+      updateTimerDisplay();
+    }
+
+    /**
+     * Consulta Rápida por Voltagem (12V, 9V e 5V).
+     */
+    function selectVoltageTab(volt) {
+      activeGuideVolt = volt;
+
+      document.querySelectorAll('.volt-tab').forEach((btn) => {
+        const isSelected = Number(btn.textContent.replace('V', '')) === volt;
+        if (isSelected) {
+          btn.className = 'volt-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition bg-white text-slate-900 shadow-sm cursor-pointer';
+          btn.setAttribute('aria-selected', 'true');
+        } else {
+          btn.className = 'volt-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+          btn.setAttribute('aria-selected', 'false');
+        }
+      });
+
+      renderVoltageGuide();
+    }
+
+    function renderVoltageGuide() {
+      const spec = VOLTAGE_SPECS[activeGuideVolt] || VOLTAGE_SPECS[12];
+      const container = document.getElementById('voltageGuideContent');
+      if (!container) return;
+
+      const yellowItemsHtml = spec.yellowGuide
+        .map((line) => `<li class="leading-relaxed">• ${line}</li>`)
+        .join('');
+
+      container.innerHTML = `
+        <!-- Cartão 1: Selo Verde -->
+        <div class="rounded-2xl bg-emerald-50/60 border border-emerald-200 p-4 sm:p-5 space-y-2.5">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
+            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+            SELO VERDE (${spec.label})
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 space-y-1.5">
+            <p><strong>Em vazio (0,00A):</strong> ${spec.idleRange}</p>
+            <p><strong>Mínimo sob carga (5 min):</strong> <span class="font-extrabold text-emerald-900">${spec.minText}</span> (até ${spec.maxApproved.toFixed(2)}V)</p>
+            <p><strong>Onde usar:</strong> ${spec.greenUse}</p>
+          </div>
+        </div>
+
+        <!-- Cartão 2: Selo Amarelo -->
+        <div class="rounded-2xl bg-amber-50/60 border border-amber-200 p-4 sm:p-5 space-y-2.5">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            SELO AMARELO (${spec.label})
+          </div>
+          <p class="text-xs text-slate-600 font-semibold">
+            Degraus de teste: <span class="text-slate-900">${spec.stepsSummary}</span> (exigindo ≥ ${spec.minText} por 5 min)
+          </p>
+          <ul class="text-xs sm:text-sm text-slate-700 space-y-1.5">
+            ${yellowItemsHtml}
+          </ul>
+        </div>
+
+        <!-- Cartão 3: Selo Vermelho -->
+        <div class="rounded-2xl bg-rose-50/60 border border-rose-200 p-4 sm:p-5 space-y-2.5">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">
+            <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+            SELO VERMELHO (${spec.label})
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            ${spec.redRule}
+          </p>
+        </div>
+      `;
+    }
+
+    /**
+     * Registro rápido da sessão na bancada via localStorage.
+     */
+    function loadSessionLogs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveSessionLogs(logs) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+      } catch (e) {
+        showToast('Não foi possível salvar no armazenamento local.');
+      }
+    }
+
+    function saveCurrentTestToSession() {
+      if (!latestEvaluation) return;
+
+      const noteInput = document.getElementById('modelNoteInput');
+      const noteText = (noteInput?.value || '').trim() || 'Sem descrição';
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+      const entry = {
+        id: Date.now(),
+        time: timeStr,
+        note: noteText,
+        nominalVolt: latestEvaluation.nominalVolt,
+        labelAmp: latestEvaluation.labelAmp,
+        testedAmp: latestEvaluation.testedAmp,
+        measuredVolt: latestEvaluation.measuredVolt,
+        seal: latestEvaluation.seal
+      };
+
+      const logs = loadSessionLogs();
+      logs.unshift(entry);
+      saveSessionLogs(logs);
+      renderSessionTable();
+      showToast(`Registrado na lista: ${entry.nominalVolt} (${entry.seal})`);
+    }
+
+    function deleteLogItem(id) {
+      const logs = loadSessionLogs().filter((item) => item.id !== id);
+      saveSessionLogs(logs);
+      renderSessionTable();
+    }
+
+    function clearSessionLogs() {
+      saveSessionLogs([]);
+      renderSessionTable();
+      showToast('Lista de testes da sessão limpa.');
+    }
+
+    function renderSessionTable() {
+      const logs = loadSessionLogs();
+      const tbody = document.getElementById('sessionTableBody');
+      const countEl = document.getElementById('sessionCount');
+
+      if (countEl) countEl.textContent = String(logs.length);
+      if (!tbody) return;
+
+      if (logs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-6 text-center text-slate-400 text-xs sm:text-sm">
+              Nenhum teste registrado nesta sessão ainda. Clique em <strong>Registrar Teste na Lista</strong> para começar.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = logs
+        .map((item) => {
+          let pillClass = 'bg-slate-100 text-slate-700';
+          if (item.seal === 'VERDE') pillClass = 'bg-emerald-100 text-emerald-800';
+          else if (item.seal === 'AMARELO') pillClass = 'bg-amber-100 text-amber-900';
+          else if (item.seal === 'VERMELHO') pillClass = 'bg-rose-100 text-rose-800';
+
+          return `
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-2.5 pr-3 font-medium text-slate-500 tabular-nums whitespace-nowrap">${item.time}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(item.note)}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-800 tabular-nums">${item.nominalVolt}</td>
+              <td class="py-2.5 px-3 text-slate-700 tabular-nums whitespace-nowrap">Etiq. ${item.labelAmp} → ${item.testedAmp}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-900 tabular-nums">${item.measuredVolt}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${pillClass}">${item.seal}</span>
+              </td>
+              <td class="py-2.5 pl-3 text-right">
+                <button
+                  type="button"
+                  onclick="deleteLogItem(${item.id})"
+                  class="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+                >
+                  Remover
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copySessionSummary() {
+      const logs = loadSessionLogs();
+      if (logs.length === 0) {
+        showToast('Não há testes registrados para copiar.');
+        return;
+      }
+
+      const lines = logs.map(
+        (i) => `[${i.time}] ${i.note} | ${i.nominalVolt} (Etiq. ${i.labelAmp} / Teste ${i.testedAmp}) -> ${i.measuredVolt} | SELO ${i.seal}`
+      );
+      const summaryText = `RESUMO DE TESTES RMA — FONTES DC\n${lines.join('\n')}`;
+
+      try {
+        const tempArea = document.createElement('textarea');
+        tempArea.value = summaryText;
+        tempArea.setAttribute('readonly', '');
+        tempArea.style.position = 'absolute';
+        tempArea.style.left = '-9999px';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempArea);
+        showToast('Resumo da sessão copiado para a área de transferência!');
+      } catch (e) {
+        showToast('Não foi possível copiar automaticamente.');
+      }
+    }
+
+    // Inicialização ao carregar a página
+    window.addEventListener('DOMContentLoaded', () => {
+      selectNominalVolt(12);
+      selectVoltageTab(12);
+      updateTimerDisplay();
+      renderSessionTable();
+    });
+  </script>
+</body>
+</html>
